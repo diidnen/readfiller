@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Environments
+.env
+.venv/
+venv/
+
+# Logs and local data
+logs/
+*.log
+
+# Build artifacts
+build/
+*.so
+
+# OS / IDE junk
+.DS_Store
+.vscode/
+.idea/
+
+# Tree-sitter build outputs
+tree-sitter-java/target/
+tree-sitter-java/.cargo/
