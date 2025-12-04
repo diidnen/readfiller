@@ -9,4 +9,5 @@ Benchmark pipeline for evaluating how well an LLM can reconstruct hidden Java co
 
 ### Usage
 - Evaluate the MBJP dataset: `python main.py dataset mbjp --model gpt4.1nano`
-- Update `data/readability_dataset.json` with any additional samples you want to test.
+- Evaluate the example: `python main.py single data/MBJP1.java`
+

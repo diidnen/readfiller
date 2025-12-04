@@ -30,6 +30,7 @@ class MBJPRunner:
             self.model_name,
             raw_code=True,
             logger=self.logger,
+            run_dir=getattr(self.logger, "run_dir", None),
         )
 
         self.logger.info(f"Task {item['task_id']} score = {score:.4f}")
