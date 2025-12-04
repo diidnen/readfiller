@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
+import subprocess
+import sys
+import platform
 
 from tree_sitter import Language, Parser, Node as TsNode
 
@@ -8,14 +11,39 @@ from src.utils import remove_comments_and_blank_lines
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 BUILD_DIR = ROOT_DIR / "build"
-LANG_SO_PATH = BUILD_DIR / "java.so"
 GRAMMAR_DIR = ROOT_DIR / "tree-sitter-java"
+
+# Determine the correct library extension based on platform
+if platform.system() == "Windows":
+    LANG_SO_PATH = BUILD_DIR / "java.dll"
+elif platform.system() == "Darwin":
+    LANG_SO_PATH = BUILD_DIR / "java.dylib"
+else:
+    LANG_SO_PATH = BUILD_DIR / "java.so"
 
 
 def load_java_language() -> Language:
+    """Load Java language for tree-sitter, using tree-sitter-java package if available."""
+    # First, try to use the tree-sitter-java package (preferred method)
+    try:
+        from tree_sitter_java import language as java_language_fn
+        return Language(java_language_fn())
+    except ImportError:
+        pass
+    
+    # Fallback: try to build from source if library doesn't exist
     BUILD_DIR.mkdir(exist_ok=True)
     if not LANG_SO_PATH.exists():
-        Language.build_library(str(LANG_SO_PATH), [str(GRAMMAR_DIR)])
+        # Try to use build_library if available (tree-sitter < 0.21)
+        if hasattr(Language, 'build_library'):
+            Language.build_library(str(LANG_SO_PATH), [str(GRAMMAR_DIR)])
+        else:
+            # For newer versions, try to use tree-sitter CLI
+            # This is a fallback - you may need to install tree-sitter CLI separately
+            raise RuntimeError(
+                f"Language library not found at {LANG_SO_PATH}. "
+                "Please install tree-sitter-java package: pip install tree-sitter-java"
+            )
     return Language(str(LANG_SO_PATH), "java")
 
 
@@ -64,8 +92,7 @@ class JavaParser:
 
     def __init__(self) -> None:
         self.language = load_java_language()
-        self.parser = Parser()
-        self.parser.set_language(self.language)
+        self.parser = Parser(self.language)
 
     def parse(self, code: str) -> TsNode:
         return self.parser.parse(code.encode("utf-8")).root_node
