@@ -1,0 +1,4 @@
+openai>=1.51.2
+tree-sitter>=0.21.3
+zss>=1.2.0
+matplotlib>=3.5.0
