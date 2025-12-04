@@ -1,4 +1,6 @@
 from src.runner import MBJPRunner
+from src.pipeline import run_pipeline
+from src.logger import create_logger
 import argparse
 
 def main():
@@ -16,7 +18,19 @@ def main():
     args = parser.parse_args()
 
     if args.mode == "single":
-        print("Single-file mode not implemented here yet.")
+        logger = create_logger("single", args.model)
+        logger.info(f"Single-file run started (file={args.code_file}, model={args.model})")
+
+        score = run_pipeline(
+            args.code_file,
+            args.model,
+            raw_code=False,  # load from file on disk
+            logger=logger,
+            run_dir=getattr(logger, "run_dir", None),
+        )
+
+        logger.info(f"Single-file run completed. score={score:.4f}")
+        print({"score": score})
     
     elif args.mode == "dataset":
         if args.dataset_name == "mbjp":

@@ -2,6 +2,7 @@
 import logging
 import os
 from datetime import datetime
+from pathlib import Path
 
 
 def create_logger(dataset: str, model: str, level=logging.DEBUG) -> logging.Logger:
@@ -11,10 +12,11 @@ def create_logger(dataset: str, model: str, level=logging.DEBUG) -> logging.Logg
 
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-    log_dir = "logs"
-    os.makedirs(log_dir, exist_ok=True)
+    base_dir = Path("logs")
+    run_dir = base_dir / dataset / model / ts  # extra layer to hold all artifacts
+    run_dir.mkdir(parents=True, exist_ok=True)
 
-    log_file = os.path.join(log_dir, f"{dataset}_{model}_{ts}.log")
+    log_file = run_dir / "run.log"
 
     logger = logging.getLogger(f"{dataset}_{model}_{ts}")
     logger.setLevel(level)
@@ -32,5 +34,9 @@ def create_logger(dataset: str, model: str, level=logging.DEBUG) -> logging.Logg
         console_handler = logging.StreamHandler()
         console_handler.setFormatter(formatter)
         logger.addHandler(console_handler)
+
+    # expose run_dir for downstream consumers (e.g., HTML visualization)
+    logger.run_dir = str(run_dir)
+    logger.run_ts = ts
 
     return logger

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ReadFiller Step Visualizer</title>
+  <style>
+    :root {
+      --bg: #0b1021;
+      --panel: #131a33;
+      --text: #f5f7ff;
+      --muted: #9aa3c1;
+      --prompt: #23376b;
+      --match: #0f6f4f;
+      --mismatch: #8f2d56;
+      --border: #1f2947;
+      --accent: #4ea1ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 20% 20%, #142040, #0b1021 50%);
+      color: var(--text);
+      font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 12px 20px;
+      background: rgba(19, 26, 51, 0.9);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 0.5px;
+      color: var(--accent);
+    }
+    header .meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    #controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    #stepIndicator {
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 90px;
+      text-align: center;
+    }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 12px;
+      overflow: hidden;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+    }
+    .panel header {
+      background: rgba(255, 255, 255, 0.02);
+      border-bottom: 1px solid var(--border);
+    }
+    .code {
+      flex: 1;
+      overflow: auto;
+      padding: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 20px;
+      font-size: 12px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      display: inline-block;
+      margin-right: 6px;
+    }
+    .prompt { background: var(--prompt); }
+    .match { background: var(--match); }
+    .mismatch { background: var(--mismatch); }
+    .code span {
+      border-radius: 2px;
+      padding: 1px 0;
+    }
+    .code .prompt { color: #9fc0ff; }
+    .code .match { color: #b5ffd9; }
+    .code .mismatch { color: #ffc7dd; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ReadFiller Visualizer</h1>
+    <div class="meta">Step-by-step GT vs LLM</div>
+    <div id="controls">
+      <button id="prevBtn">Prev</button>
+      <div id="stepIndicator">Step 0 / 0</div>
+      <button id="nextBtn">Next</button>
+    </div>
+  </header>
+  <main>
+    <section class="panel">
+      <header><h1>Ground Truth</h1></header>
+      <div id="gtCode" class="code"></div>
+      <div class="legend">
+        <span class="swatch prompt"></span> Prompted
+      </div>
+    </section>
+    <section class="panel">
+      <header><h1>LLM Prediction</h1></header>
+      <div id="predCode" class="code"></div>
+      <div class="legend">
+        <span class="swatch prompt"></span> Prompted
+        <span class="swatch match"></span> Matched
+        <span class="swatch mismatch"></span> Mismatched
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Expect a global window.STEPS = [
+    //   {
+    //     step: 1,
+    //     gt: "<full GT code>",
+    //     pred: "<full LLM code>",
+    //     promptSpans: [{ start: 0, end: 120 }], // ranges in cleaned code
+    //     matchSpans: [{ start: 120, end: 220 }],
+    //     mismatchSpans: [{ start: 220, end: 260 }]
+    //   },
+    //   ...
+    // ];
+    const steps = window.STEPS || [];
+    const gtEl = document.getElementById("gtCode");
+    const predEl = document.getElementById("predCode");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const stepIndicator = document.getElementById("stepIndicator");
+    let idx = 0;
+
+    function sliceIntoSpans(text, spans, className) {
+      const fragments = [];
+      let cursor = 0;
+      spans.sort((a, b) => a.start - b.start);
+      for (const span of spans) {
+        if (span.start > cursor) {
+          fragments.push({ text: text.slice(cursor, span.start), cls: "" });
+        }
+        fragments.push({ text: text.slice(span.start, span.end), cls: className });
+        cursor = span.end;
+      }
+      if (cursor < text.length) {
+        fragments.push({ text: text.slice(cursor), cls: "" });
+      }
+      return fragments;
+    }
+
+    function renderStep(step) {
+      stepIndicator.textContent = `Step ${idx + 1} / ${steps.length}`;
+      const { gt, pred, promptSpans = [], matchSpans = [], mismatchSpans = [] } = step;
+
+      const gtFragments = sliceIntoSpans(gt, promptSpans, "prompt");
+      gtEl.innerHTML = gtFragments.map(f => f.cls ? `<span class="${f.cls}">${escapeHtml(f.text)}</span>` : escapeHtml(f.text)).join("");
+
+      const predPrompt = sliceIntoSpans(pred, promptSpans, "prompt");
+      const predMatch = sliceIntoSpansWithBase(predPrompt, matchSpans, "match");
+      const predFinal = sliceIntoSpansWithBase(predMatch, mismatchSpans, "mismatch");
+      predEl.innerHTML = predFinal.map(f => f.cls ? `<span class="${f.cls}">${escapeHtml(f.text)}</span>` : escapeHtml(f.text)).join("");
+
+      prevBtn.disabled = idx === 0;
+      nextBtn.disabled = idx >= steps.length - 1;
+    }
+
+    function sliceIntoSpansWithBase(baseFragments, spans, className) {
+      if (!spans.length) return baseFragments;
+      const result = [];
+      let cursor = 0;
+      spans.sort((a, b) => a.start - b.start);
+      for (const span of spans) {
+        const toInsert = [];
+        let remaining = span.end - span.start;
+        let target = span.start;
+        const rebuilt = [];
+        for (const frag of baseFragments) {
+          const fragLen = frag.text.length;
+          const fragStart = cursor;
+          const fragEnd = cursor + fragLen;
+
+          if (fragEnd <= target || fragStart >= span.end) {
+            rebuilt.push(frag);
+          } else {
+            if (fragStart < target) {
+              const left = frag.text.slice(0, target - fragStart);
+              rebuilt.push({ text: left, cls: frag.cls });
+            }
+            const overlapStart = Math.max(fragStart, target);
+            const overlapEnd = Math.min(fragEnd, span.end);
+            const mid = frag.text.slice(overlapStart - fragStart, overlapEnd - fragStart);
+            rebuilt.push({ text: mid, cls: className });
+            if (overlapEnd < fragEnd) {
+              const right = frag.text.slice(overlapEnd - fragStart);
+              rebuilt.push({ text: right, cls: frag.cls });
+            }
+          }
+          cursor += fragLen;
+        }
+        baseFragments = rebuilt;
+        cursor = 0;
+      }
+      return baseFragments;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    prevBtn.addEventListener("click", () => {
+      if (idx > 0) {
+        idx -= 1;
+        renderStep(steps[idx]);
+      }
+    });
+    nextBtn.addEventListener("click", () => {
+      if (idx < steps.length - 1) {
+        idx += 1;
+        renderStep(steps[idx]);
+      }
+    });
+
+    if (steps.length) {
+      renderStep(steps[idx]);
+    } else {
+      stepIndicator.textContent = "No steps loaded";
+      gtEl.textContent = "Set window.STEPS to visualize.";
+      predEl.textContent = "Set window.STEPS to visualize.";
+    }
+  </script>
+</body>
+</html>

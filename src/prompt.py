@@ -1,7 +1,6 @@
 class Prompts:
     INSTRUCTION = """\
-You are a Code Continuation Specialist. Your task is to examine an incomplete program fragment, infer its purpose, and predict one plausible continuation that is fully consistent with the given beginning. You must not rewrite the visible code, only extend it.
-You may only output one possible implementation.
+You are a Code Continuation Specialist. Your task is to examine an incomplete program fragment, infer its purpose, and predict one plausible continuation that is fully consistent with the given beginning. You must not rewrite the visible code, only extend it. But your code must include the given beginning.
 Your reply must strictly follow this format:
 Therefore, the completed code is:
 ```
